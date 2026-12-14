@@ -1,6 +1,6 @@
 <#
 .SYNOPSIS
-    Launch QEMU 11.1.0 ARM64 virt VM with multi-CPU (SMP) for sbpipe testing.
+    Launch QEMU 10.2.1 ARM64 virt VM with multi-CPU (SMP) for sbpipe testing.
 
 .EXAMPLE
     .\scripts\run_qemu.ps1 -KernelImage "D:\vm\Image" -Rootfs "D:\vm\rootfs.img"

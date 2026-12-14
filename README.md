@@ -1,4 +1,4 @@
-# `sbpipe` — Character Device Driver Hoạt Động Như Pipe (QEMU 11.1.0 ARM64)
+# `sbpipe` — Character Device Driver Hoạt Động Như Pipe (QEMU 10.2.1 ARM64)
 
 Bài tập lớn cuối học phần môn **Lập trình điều khiển thiết bị**.  
 Driver `sbpipe.ko` phát triển từ mô hình buffer ký tự thành pipe đa tiến trình/đa luồng an toàn với hai thiết bị độc lập `/dev/sbpipe0` và `/dev/sbpipe1`.
@@ -16,7 +16,7 @@ sbpipe_23020884/
 │   ├── test_sbpipe.c        # Bộ test C (pthreads, poll, sigaction, EFAULT, stress 65s)
 │   └── Makefile             # Biên dịch test_sbpipe (-Wall -Wextra -Werror -pthread)
 ├── scripts/
-│   ├── run_qemu.ps1         # Script khởi động QEMU 11.1.0 ARM64 virt trên Windows (SMP=4)
+│   ├── run_qemu.ps1         # Script khởi động QEMU 10.2.1 ARM64 virt trên Windows (SMP=4)
 │   ├── run_qemu.sh          # Script khởi động QEMU ARM64 virt trên Linux/WSL (SMP=4)
 │   └── verify_buggy.sh      # Script chứng minh bộ test phát hiện lỗi bỏ lock / ngủ giữ lock
 ├── docs/
@@ -29,9 +29,9 @@ sbpipe_23020884/
 
 ---
 
-## 2. Yêu cầu nền tảng (QEMU 11.1.0 — ARM64 `virt`, đa CPU)
+## 2. Yêu cầu nền tảng (QEMU 10.2.1 — ARM64 `virt`, đa CPU)
 
-- **Trình giả lập**: QEMU `11.1.0` (`qemu-system-aarch64` trên Windows hoặc Linux/WSL).
+- **Trình giả lập**: QEMU `10.2.1` (`qemu-system-aarch64` trên Windows hoặc Linux/WSL).
 - **Máy ảo**: `-M virt -cpu cortex-a57 -smp 4 -m 2048` (bắt buộc **≥ 2 CPU**, không kiểm thử trên 1 CPU).
 - **Cấu hình kernel debug trên QEMU** (để kiểm chứng mục *Tính đúng đắn* và `dmesg`):
   - Khuyến nghị bật trong `.config` của kernel: `CONFIG_PROVE_LOCKING=y`, `CONFIG_DEBUG_ATOMIC_SLEEP=y`, `CONFIG_DEBUG_MUTEXES=y`.
@@ -42,7 +42,7 @@ sbpipe_23020884/
 
 ---
 
-## 3. Khởi động máy ảo QEMU 11.1.0
+## 3. Khởi động máy ảo QEMU 10.2.1
 
 ### Trên Windows (PowerShell)
 ```powershell
