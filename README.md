@@ -8,7 +8,7 @@ Driver `sbpipe.ko` phát triển từ mô hình buffer ký tự thành pipe đa 
 ## 1. Cấu trúc thư mục
 
 ```text
-BTL/
+sbpipe_23020884/
 ├── driver/
 │   ├── sbpipe.c             # Mã nguồn kernel module sbpipe (hỗ trợ BUG_MODE demo lỗi)
 │   └── Makefile             # Kbuild Makefile (native ARM64 hoặc cross-compile)
