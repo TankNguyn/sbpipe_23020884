@@ -1,6 +1,13 @@
 # Makefile for sbpipe user-space test suite
 # Native (inside QEMU):  make
 # Cross-compile (host):  make CC=aarch64-linux-gnu-gcc
+#                        or make CROSS_COMPILE=aarch64-linux-gnu-
+
+ifeq ($(origin CC),default)
+ifdef CROSS_COMPILE
+CC := $(CROSS_COMPILE)gcc
+endif
+endif
 
 CC ?= gcc
 CFLAGS ?= -O2 -Wall -Wextra -Werror -std=gnu11

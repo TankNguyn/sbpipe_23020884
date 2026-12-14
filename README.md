@@ -59,10 +59,12 @@ BTL/
 KERNEL=/path/to/Image ROOTFS=/path/to/rootfs.img CPUS=4 ./scripts/run_qemu.sh
 ```
 
-> Kiểm tra bên trong máy ảo QEMU sau khi đăng nhập:
+> Kiểm tra bên trong máy ảo QEMU sau khi đăng nhập (không dùng `/proc/config.gz` vì file này chỉ có khi bật `CONFIG_IKCONFIG_PROC`):
 > ```bash
 > uname -r
-> nproc        # phải >= 2 (ví dụ: 4)
+> nproc                                      # phải >= 2 (ví dụ: 4)
+> ls /proc/lockdep_stats                     # tồn tại khi CONFIG_PROVE_LOCKING=y
+> dmesg | grep -i "lock dependency validator"
 > ```
 
 ---
@@ -99,13 +101,21 @@ Lệnh trên sẽ biên dịch:
 - `tests/test_sbpipe` (với `-Wall -Wextra -Werror -pthread`)
 
 ### Cách B: Cross-compile từ máy host (WSL / Ubuntu x86-64)
-Đảm bảo đã cài toolchain (`sudo apt install gcc-aarch64-linux-gnu`) và trỏ `KDIR` tới thư mục kernel ARM64 đã build:
+Đảm bảo đã cài toolchain (`sudo apt install gcc-aarch64-linux-gnu`) và trỏ `KDIR` tới **đúng cây mã nguồn kernel ARM64 đã build ra `Image`** (đã cấu hình đúng `.config` bật debug và chạy `make ARCH=arm64 CROSS_COMPILE=aarch64-linux-gnu- modules_prepare`):
 ```bash
 cd /mnt/d/Downloads/LTDKTB/BTL
-make -C driver ARCH=arm64 CROSS_COMPILE=aarch64-linux-gnu- KDIR=~/linux-5.15.163 clean all
-make -C tests CC=aarch64-linux-gnu-gcc clean all
+# Kiểm tra version khớp với uname -r trong QEMU:
+make -s -C <KDIR> ARCH=arm64 kernelrelease
+
+# Biên dịch một lệnh cả test_sbpipe, sbpipe.ko sạch và 2 bản demo lỗi (sbpipe_nolock.ko, sbpipe_sleep_lock.ko):
+make ARCH=arm64 CROSS_COMPILE=aarch64-linux-gnu- KDIR=<KDIR> prebuilt-all
 ```
-Sau đó chép toàn bộ thư mục vào QEMU và chạy `./run_tests.sh --no-build`.
+Nếu `insmod` trong QEMU báo `Invalid module format`, kiểm tra lệch `vermagic` bằng:
+```bash
+modinfo driver/sbpipe.ko | grep vermagic
+uname -r
+```
+Sau khi chép toàn bộ thư mục vào QEMU, có thể chạy luôn với cờ `--no-build`.
 
 ---
 
@@ -129,48 +139,41 @@ rmmod sbpipe
 
 ---
 
-## 7. Chạy toàn bộ bộ test
+## 7. Trình tự chạy kiểm thử chuẩn (lấy log cho báo cáo)
 
-### Chạy đầy đủ (bao gồm stress test 4W+4R trong 65 giây, đạt chuẩn ≥ 60 giây)
+> **Lưu ý quan trọng về thứ tự & hiệu năng**:
+> 1. Hãy chạy phần demo lỗi (`scripts/verify_buggy.sh`) **trước**, sau đó **`reboot` lại QEMU**, rồi mới chạy `./run_tests.sh` bản đầy đủ để đảm bảo **lần chạy cuối cùng** là driver sạch trên máy vừa khởi động lại.
+> 2. Trên Windows, QEMU không có KVM nên ARM64 chạy bằng giả lập TCG (chậm hơn, nhất là khi bật `CONFIG_PROVE_LOCKING`). `run_tests.sh` đã đặt watchdog `timeout` khoảng 185 giây cho stress test 65 giây để chạy hết mà không ngắt nhầm; **không dùng `--quick` cho bản nộp**.
+
+### Bước A: Kiểm chứng bộ test phát hiện được lỗi thật (`logs/buggy_demo.log`)
 ```bash
 cd /root/sbpipe_btl
 chmod +x run_tests.sh scripts/verify_buggy.sh
-./run_tests.sh
+./scripts/verify_buggy.sh             # nếu máy ảo có gcc/headers
+# Hoặc nếu đã cross-compile bằng `make ... prebuilt-all`:
+./scripts/verify_buggy.sh --no-build
+```
+Script sẽ lần lượt thử `BUG_MODE=nolock` (`TC-08`, `TC-14` thất bại do sai/trộn/mất gói) và `BUG_MODE=sleep_lock` (`TC-04` treo deadlock và bị `timeout 8` bắt lại), rồi lưu log tại `logs/buggy_demo.log`.  
+Sau bước này, hãy **`reboot` máy ảo QEMU** để dọn sạch luồng kernel bị kẹt trạng thái `D` từ phần demo `sleep_lock`.
+
+### Bước B: Chạy toàn bộ bộ test lần cuối trên máy sạch (stress test 65 giây ≥ 60 giây)
+```bash
+cd /root/sbpipe_btl
+./run_tests.sh                       # nếu biên dịch trực tiếp trong QEMU
+# Hoặc nếu đã cross-compile từ host:
+./run_tests.sh --no-build
 echo "Exit code: $?"
 ```
-- Nếu đã cross-compile sẵn từ máy host:
-  ```bash
-  ./run_tests.sh --no-build
-  ```
-- Chạy nhanh để kiểm tra sơ bộ (stress test rút ngắn còn 5 giây — lưu ý khi nộp bài phải chạy bản đầy đủ 65 giây):
-  ```bash
-  ./run_tests.sh --quick
-  ```
+- (Chỉ dùng để thử nhanh cấu hình, không dùng nộp báo cáo: `./run_tests.sh --quick`.)
 
 ### Kết quả & Log cho phụ lục báo cáo
-Sau khi `./run_tests.sh` kết thúc, toàn bộ log nguyên bản được lưu tự động tại:
+Sau khi `./run_tests.sh` kết thúc với `Exit code: 0`, toàn bộ log nguyên bản của lần chạy cuối cùng được lưu tự động tại:
 - `logs/latest_test_run.log` (và `logs/test_run_<timestamp>.log`) — kết quả toàn bộ các test case `TC-01`..`TC-16`.
 - `logs/latest_dmesg.log` (và `logs/dmesg_<timestamp>.log`) — toàn bộ nội dung `dmesg` phát sinh trong lần chạy test cuối cùng.
 
 ---
 
-## 8. Kiểm chứng bộ test phát hiện được lỗi thật
-
-Đề bài yêu cầu chạy bộ test trên phiên bản driver cố ý bỏ lock hoặc cố ý ngủ khi giữ lock và cho thấy có test thất bại. Chạy:
-```bash
-cd /root/sbpipe_btl
-./scripts/verify_buggy.sh
-```
-Script sẽ lần lượt:
-1. Biên dịch `driver/sbpipe.ko` với `BUG_MODE=nolock` (bỏ `mutex_lock`/`mutex_unlock`) và chạy `TC-08`, `TC-14` → phát hiện sai dữ liệu / trộn byte / mất gói tin.
-2. Biên dịch `driver/sbpipe.ko` với `BUG_MODE=sleep_lock` (không nhả lock trước `wait_event_interruptible`) và chạy `TC-04` với timeout → phát hiện treo deadlock.
-3. Biên dịch khôi phục lại `driver/sbpipe.ko` chuẩn (`BUG_MODE=none`) và lưu log tại `logs/buggy_demo.log`.
-
-> Lưu ý: Nếu chạy phần demo `sleep_lock`, luồng trong nhân bị kẹt ở trạng thái `D` nên có thể cần `reboot` lại máy ảo QEMU nếu muốn gỡ module đang bị giữ tham chiếu.
-
----
-
-## 9. Thiết kế đồng thời tóm tắt (tham khảo cho báo cáo)
+## 8. Thiết kế đồng thời tóm tắt (tham khảo cho báo cáo)
 
 - **Khóa bảo vệ**: Mỗi thiết bị (`struct sbpipe_dev`) dùng một `struct mutex lock` riêng để bảo vệ toàn bộ biến dùng chung (`buf`, `head`, `tail`, `count`, `readers`, `writers`), tách biệt hoàn toàn giữa `/dev/sbpipe0` và `/dev/sbpipe1`.
 - **Lý do chọn `mutex` thay cho `spinlock`**:

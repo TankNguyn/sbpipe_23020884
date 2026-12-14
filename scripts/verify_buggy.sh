@@ -1,7 +1,13 @@
 #!/bin/sh
 # Demonstrates that the test suite catches real concurrency bugs when run
 # against intentionally buggy builds of sbpipe.ko (BUG_MODE=nolock / sleep_lock).
-# Restores the clean driver (BUG_MODE=none) at the end.
+#
+# Modes:
+#   ./scripts/verify_buggy.sh             # Build variants natively inside QEMU
+#   ./scripts/verify_buggy.sh --no-build  # Use pre-cross-compiled:
+#                                         #   driver/sbpipe_nolock.ko
+#                                         #   driver/sbpipe_sleep_lock.ko
+#                                         #   tests/test_sbpipe
 
 set -u
 
@@ -9,6 +15,23 @@ SCRIPT_DIR="$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)"
 DRIVER_DIR="$SCRIPT_DIR/driver"
 TEST_BIN="$SCRIPT_DIR/tests/test_sbpipe"
 LOG_DIR="$SCRIPT_DIR/logs"
+
+NO_BUILD=0
+for arg in "$@"; do
+	case "$arg" in
+		--no-build)
+			NO_BUILD=1
+			;;
+		-h|--help)
+			echo "Usage: $0 [--no-build]"
+			exit 0
+			;;
+		*)
+			echo "Unknown option: $arg" >&2
+			exit 2
+			;;
+	esac
+done
 
 if [ "$(id -u)" -ne 0 ]; then
 	echo "[ERR] Must run as root." >&2
@@ -18,23 +41,48 @@ fi
 mkdir -p "$LOG_DIR"
 LOG_FILE="$LOG_DIR/buggy_demo.log"
 
+if [ "$NO_BUILD" -eq 1 ]; then
+	NOLOCK_KO="$DRIVER_DIR/sbpipe_nolock.ko"
+	SLEEPLOCK_KO="$DRIVER_DIR/sbpipe_sleep_lock.ko"
+	if [ ! -f "$NOLOCK_KO" ] || [ ! -f "$SLEEPLOCK_KO" ] || [ ! -x "$TEST_BIN" ]; then
+		echo "[ERR] --no-build requires prebuilt files:" >&2
+		echo "      $NOLOCK_KO" >&2
+		echo "      $SLEEPLOCK_KO" >&2
+		echo "      $TEST_BIN" >&2
+		exit 1
+	fi
+else
+	NOLOCK_KO="$DRIVER_DIR/sbpipe.ko"
+	SLEEPLOCK_KO="$DRIVER_DIR/sbpipe.ko"
+fi
+
 {
 	echo "============================================================"
 	echo " Buggy Driver Verification (Requirement 3 & Section 4.6)"
 	echo "============================================================"
 
-	make -C "$SCRIPT_DIR/tests" all
+	if [ "$NO_BUILD" -eq 0 ]; then
+		make -C "$SCRIPT_DIR/tests" all
+	fi
 
 	# --------------------------------------------------------
 	# Demo 1: BUG_MODE=nolock (missing mutex protection)
 	# --------------------------------------------------------
 	echo ""
-	echo "--- [1] Building BUG_MODE=nolock ---"
-	if grep -q '^sbpipe ' /proc/modules; then
-		rmmod sbpipe || true
+	if [ "$NO_BUILD" -eq 0 ]; then
+		echo "--- [1] Building BUG_MODE=nolock ---"
+		if grep -q '^sbpipe ' /proc/modules; then
+			rmmod sbpipe || true
+		fi
+		make -C "$DRIVER_DIR" clean all BUG_MODE=nolock
+	else
+		echo "--- [1] Loading prebuilt $NOLOCK_KO ---"
+		if grep -q '^sbpipe ' /proc/modules; then
+			rmmod sbpipe || true
+		fi
 	fi
-	make -C "$DRIVER_DIR" clean all BUG_MODE=nolock
-	insmod "$DRIVER_DIR/sbpipe.ko"
+
+	insmod "$NOLOCK_KO"
 	sleep 1
 
 	echo "--- Running TC-08 and TC-14 (5s) against BUG_MODE=nolock ---"
@@ -57,9 +105,14 @@ LOG_FILE="$LOG_DIR/buggy_demo.log"
 	# Demo 2: BUG_MODE=sleep_lock (sleep while holding mutex)
 	# --------------------------------------------------------
 	echo ""
-	echo "--- [2] Building BUG_MODE=sleep_lock ---"
-	make -C "$DRIVER_DIR" clean all BUG_MODE=sleep_lock
-	insmod "$DRIVER_DIR/sbpipe.ko"
+	if [ "$NO_BUILD" -eq 0 ]; then
+		echo "--- [2] Building BUG_MODE=sleep_lock ---"
+		make -C "$DRIVER_DIR" clean all BUG_MODE=sleep_lock
+	else
+		echo "--- [2] Loading prebuilt $SLEEPLOCK_KO ---"
+	fi
+
+	insmod "$SLEEPLOCK_KO"
 	sleep 1
 
 	echo "--- Running TC-04 (with 8s timeout) against BUG_MODE=sleep_lock ---"
@@ -69,14 +122,17 @@ LOG_FILE="$LOG_DIR/buggy_demo.log"
 		echo "[WARN] TC-04 unexpectedly passed under sleep_lock."
 	fi
 
-	echo "--- Note: if TC-04 deadlocked a thread in D-state, reboot QEMU if rmmod is busy ---"
+	echo "--- Note: TC-04 deadlocked a thread in D-state; reboot QEMU before final clean run ---"
 	rmmod sbpipe 2>/dev/null || echo "[INFO] Module busy due to deadlocked process (expected for sleep_lock demo)."
 
 	# --------------------------------------------------------
-	# Restore clean driver build
+	# Restore clean driver build (when building natively)
 	# --------------------------------------------------------
-	echo ""
-	echo "--- Restoring clean driver build (BUG_MODE=none) ---"
-	make -C "$DRIVER_DIR" clean all BUG_MODE=none
+	if [ "$NO_BUILD" -eq 0 ]; then
+		echo ""
+		echo "--- Restoring clean driver build (BUG_MODE=none) ---"
+		make -C "$DRIVER_DIR" clean all BUG_MODE=none
+	fi
 	echo "Done. Log saved to $LOG_FILE"
+	echo "IMPORTANT: Reboot QEMU now, then run ./run_tests.sh (or ./run_tests.sh --no-build) for the final submission log."
 } 2>&1 | tee "$LOG_FILE"
