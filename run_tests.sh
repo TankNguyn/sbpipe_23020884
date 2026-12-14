@@ -237,5 +237,5 @@ echo "============================================================"
 cp "$RUN_LOG" "$LOG_DIR/latest_test_run.log" 2>/dev/null || true
 cp "$DMESG_LOG" "$LOG_DIR/latest_dmesg.log" 2>/dev/null || true
 
-cleanup_logging >/dev/null 2>&1 || true
+cleanup_logging
 exit "$OVERALL_FAIL"

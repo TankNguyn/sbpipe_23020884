@@ -1,0 +1,9 @@
+[   88.096277] SBPIPE_TEST_START_20261214_203606_89
+[   88.401126] sbpipe: loading out-of-tree module taints kernel.
+[   88.421296] sbpipe: loaded (major=510, devices=2, capacity=4096)
+[   92.900899] sbpipe: unloaded cleanly
+[   93.166475] sbpipe: loaded (major=510, devices=2, capacity=4096)
+[  109.608827] hrtimer: interrupt took 11025504 ns
+[  165.682159] sbpipe: unloaded cleanly
+[  165.886576] sbpipe: loaded (major=510, devices=2, capacity=512)
+[  168.721639] sbpipe: unloaded cleanly
