@@ -114,7 +114,7 @@ sudo umount /mnt/qemu_root
 ```
 
 - `--foreign` giải nén gói trước; giai đoạn 2 chạy trong chroot nhờ `qemu-user-binfmt` (cờ `F` của `binfmt_misc` nên không cần chép `qemu-aarch64` vào rootfs).
-- Với bài này chỉ cần gói `kmod` (có `insmod`, `rmmod`, `modinfo`); `openssh-server`, `gcc`, `make` là tùy chọn.
+- Project này chỉ cần gói `kmod` (có `insmod`, `rmmod`, `modinfo`); `openssh-server`, `gcc`, `make` là tùy chọn.
 - Nếu `resolute` không có trên `ports.ubuntu.com`, đổi sang `noble`.
 
 ---
@@ -273,7 +273,7 @@ ls -l /mnt/d/GitHub_Project/sbpipe_23020884/logs/
 
 Chép **từng file `.log`**, không dùng `cp -r`: nếu một lần chạy bị ngắt giữa chừng, thư mục `logs/` còn file FIFO tạm `.log_pipe_<pid>` và ổ NTFS không tạo được loại file này (`cannot create fifo ... Operation not permitted`). Xóa nó bằng `sudo rm -f /mnt/qemu_root/root/sbpipe/logs/.log_pipe_*`.
 
-Log của lần chạy cuối (giữ nguyên, không chỉnh sửa, dùng làm phụ lục):
+Log của lần chạy cuối:
 
 | File | Nội dung |
 |---|---|
