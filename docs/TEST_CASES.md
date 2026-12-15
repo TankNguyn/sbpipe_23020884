@@ -159,8 +159,8 @@ Tài liệu này mô tả chi tiết từng test case theo đúng mẫu yêu c�
   1. Mở `/dev/sbpipe0` giữ trong tiến trình nền `( sleep 3 ) < /dev/sbpipe0 &`.
   2. Chạy `rmmod sbpipe`.
   3. Chờ tiến trình nền đóng file và thoát, chạy lại `rmmod sbpipe`.
-  4. Kiểm tra `/dev/sbpipe0`, `/dev/sbpipe1` và `/proc/modules`.
-- **Kết quả mong đợi**: Lần `rmmod` đầu thất bại (khác 0); lần `rmmod` sau thành công (0), không còn device node và entry trong `/proc/modules`.
+  4. Kiểm tra `/dev/sbpipe0`, `/dev/sbpipe1`, `/proc/modules`, `/proc/devices` (số major đã được trả lại) và `/sys/class/sbpipe` (class đã bị hủy).
+- **Kết quả mong đợi**: Lần `rmmod` đầu thất bại (khác 0); lần `rmmod` sau thành công (0), không còn device node, entry trong `/proc/modules`, dòng `sbpipe` trong `/proc/devices` và thư mục `/sys/class/sbpipe`.
 - **Tiêu chí đạt/không đạt**: Đạt nếu đúng trình tự trên.
 
 ### `TC-14`: Stress test đa luồng (4 writer + 4 reader, ≥ 60 giây, mặc định 65 giây)

@@ -160,7 +160,13 @@ else
 		echo "[FAIL] TC-13: rmmod failed after all files were closed!"
 		OVERALL_FAIL=1
 	elif [ -e /dev/sbpipe0 ] || [ -e /dev/sbpipe1 ] || grep -q '^sbpipe ' /proc/modules; then
-		echo "[FAIL] TC-13: leftovers remain after rmmod!"
+		echo "[FAIL] TC-13: leftovers remain after rmmod (device node or /proc/modules)!"
+		OVERALL_FAIL=1
+	elif grep -qw sbpipe /proc/devices; then
+		echo "[FAIL] TC-13: char device region still listed in /proc/devices after rmmod!"
+		OVERALL_FAIL=1
+	elif [ -e /sys/class/sbpipe ]; then
+		echo "[FAIL] TC-13: /sys/class/sbpipe still exists after rmmod!"
 		OVERALL_FAIL=1
 	else
 		echo "[PASS] TC-13: rmmod rejected when open and unloaded cleanly after close"
