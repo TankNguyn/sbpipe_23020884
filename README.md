@@ -216,7 +216,7 @@ Ghi chú vận hành:
 
 ---
 
-## 8. Chạy kiểm thử chuẩn (lấy log cho báo cáo)
+## 8. Chạy kiểm thử chuẩn
 
 Thứ tự cố định: chạy demo bản lỗi **trước**, rồi **tắt và bật lại máy ảo**, và chạy bản đầy đủ **sau cùng** trên máy vừa khởi động để lần chạy cuối là driver sạch.
 
